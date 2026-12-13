@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Compass, Palette, Settings, Info } from "lucide-react";
+import { Compass, Palette, Settings, Info, Sparkles } from "lucide-react";
 import { useT } from "../../hooks/useT.js";
 import { SETTING_SCREENS, SCREEN_PARENTS } from "./drawerScreens.js";
 import DrawerMenu from "./DrawerMenu.jsx";
@@ -9,14 +9,15 @@ import TextInfoModal from "../modals/TextInfoModal.jsx";
 import ReportModal from "../modals/ReportModal.jsx";
 import SuggestionModal from "../modals/SuggestionModal.jsx";
 
-export default function SideDrawer({ open, onClose, nav, onLoginRequest }) {
+export default function SideDrawer({ open, onClose, nav, onLoginRequest, initialView = null }) {
   const t = useT();
   const [view, setView] = useState(null);
   const [infoModal, setInfoModal] = useState(null);
 
   useEffect(() => {
-    if (!open) setView(null);
-  }, [open]);
+    // Al abrir: vista inicial pedida (p. ej. Lyria AI desde el asistente) o menú principal. Al cerrar: se limpia.
+    setView(open ? initialView : null);
+  }, [open, initialView]);
 
   const go = (page, arg) => {
     onClose();
@@ -63,6 +64,18 @@ export default function SideDrawer({ open, onClose, nav, onLoginRequest }) {
       items: [
         { label: t("language"), action: () => setView("language") },
         { label: t("notifications"), action: () => setView("notifications") },
+      ],
+    },
+    lyriaAi: {
+      title: "Lyria AI",
+      Icon: Sparkles,
+      items: [
+        { label: "Asistente", action: () => setView("lyriaAssistant") },
+        { label: "Capacidades", action: () => setView("lyriaCapabilities") },
+        { label: "Proveedor de IA", action: () => setView("lyriaProvider") },
+        { label: "Voz", action: () => setView("lyriaVoice") },
+        { label: "Privacidad", action: () => setView("lyriaPrivacy") },
+        { label: "Historial de acciones", action: () => setView("lyriaActions") },
       ],
     },
     info: {

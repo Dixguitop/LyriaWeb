@@ -10,6 +10,7 @@ import TabOrderScreen from "../settings/screens/TabOrderScreen.jsx";
 import ReaderPrefsScreen from "../settings/screens/ReaderPrefsScreen.jsx";
 import LanguageScreen from "../settings/screens/LanguageScreen.jsx";
 import NotificationsScreen from "../settings/screens/NotificationsScreen.jsx";
+import { LyriaAssistantScreen, LyriaCapabilitiesScreen, LyriaProviderScreen, LyriaVoiceScreen, LyriaPrivacyScreen, LyriaActionsScreen } from "../../lyria-ai/settings/LyriaSettingsScreens.jsx";
 
 export const SETTING_SCREENS = {
   appearance: AppearanceScreen,
@@ -24,6 +25,12 @@ export const SETTING_SCREENS = {
   reader: ReaderPrefsScreen,
   language: LanguageScreen,
   notifications: NotificationsScreen,
+  lyriaAssistant: LyriaAssistantScreen,
+  lyriaCapabilities: LyriaCapabilitiesScreen,
+  lyriaProvider: LyriaProviderScreen,
+  lyriaVoice: LyriaVoiceScreen,
+  lyriaPrivacy: LyriaPrivacyScreen,
+  lyriaActions: LyriaActionsScreen,
 };
 
 export const SCREEN_PARENTS = {
@@ -39,4 +46,10 @@ export const SCREEN_PARENTS = {
   amoled: "appearance",
   libraryView: "appearance",
   tabOrder: "appearance",
+  lyriaAssistant: "lyriaAi",
+  lyriaCapabilities: "lyriaAi",
+  lyriaProvider: "lyriaAi",
+  lyriaVoice: "lyriaAi",
+  lyriaPrivacy: "lyriaAi",
+  lyriaActions: "lyriaAi",
 };

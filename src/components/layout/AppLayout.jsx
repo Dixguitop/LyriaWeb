@@ -14,6 +14,8 @@ import OfflineBanner from "../lyria/OfflineBanner.jsx";
 import MaintenanceScreen from "../lyria/MaintenanceScreen.jsx";
 import { useMaintenance } from "../../hooks/useMaintenance.js";
 import { warmScenes } from "../../constants/illustrations.js";
+import LyriaAIProvider from "../../lyria-ai/hooks/LyriaAIProvider.jsx";
+import LyriaAssistant from "../../lyria-ai/components/LyriaAssistant.jsx";
 
 const MangaPage = lazy(() => import("../../pages/MangaPage.jsx"));
 const ReaderPage = lazy(() => import("../../pages/ReaderPage.jsx"));
@@ -29,6 +31,7 @@ export default function AppLayout() {
   const [authModal, setAuthModal] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerRequested, setDrawerRequested] = useState(false);
+  const [drawerView, setDrawerView] = useState(null);
   const [socialOpen, setSocialOpen] = useState(false);
   const library = useLibrary(auth.user?.email);
   const history = useHistory(auth.user?.email, auth);
@@ -42,7 +45,9 @@ export default function AppLayout() {
 
   const requestLogin = useCallback(() => setAuthModal("login"), []);
   const openMenu = useCallback(() => { setDrawerRequested(true); setMenuOpen(true); }, []);
-  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const closeMenu = useCallback(() => { setMenuOpen(false); setDrawerView(null); }, []);
+  // Lyria AI puede abrir el menú de ajustes directamente en su sección.
+  const openSettings = useCallback((view) => { setDrawerView(view || null); setDrawerRequested(true); setMenuOpen(true); }, []);
   const openSocial = useCallback(() => setSocialOpen(true), []);
   const closeSocial = useCallback(() => setSocialOpen(false), []);
 
@@ -52,12 +57,13 @@ export default function AppLayout() {
   const isReader = page === "reader" && !resolving;
 
   return (
+    <LyriaAIProvider nav={nav} goBack={goBack} library={library} user={auth.user} page={page} readerTarget={readerTarget} mangaId={mangaId} onOpenSettings={openSettings} onLoginRequest={requestLogin}>
     <div className="max-w-lg mx-auto min-h-screen relative" style={{ paddingBottom: isReader ? 0 : BOTTOM_NAV_HEIGHT }}>
       {!isReader && <TopBar nav={nav} onLoginRequest={requestLogin} canGoBack={canGoBack} goBack={goBack} onMenu={openMenu} />}
 
       {drawerRequested && (
         <Suspense fallback={null}>
-          <SideDrawer open={menuOpen} onClose={closeMenu} nav={nav} onLoginRequest={requestLogin} />
+          <SideDrawer open={menuOpen} onClose={closeMenu} nav={nav} onLoginRequest={requestLogin} initialView={drawerView} />
         </Suspense>
       )}
 
@@ -80,6 +86,8 @@ export default function AppLayout() {
       {!isReader && <FloatingButtons onOpenSocial={openSocial} />}
       <SocialModal open={socialOpen} onClose={closeSocial} />
       <AuthModals authModal={authModal} setAuthModal={setAuthModal} />
+      <LyriaAssistant hidden={isReader} onOpenSettings={openSettings} />
     </div>
+    </LyriaAIProvider>
   );
 }

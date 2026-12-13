@@ -1,4 +1,5 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
+import { consumeLibraryTab, subscribeLibraryTab } from "../lyria-ai/hooks/libraryTabBus.js";
 import { useAuth } from "../contexts/AuthContext.js";
 import { useTheme } from "../contexts/ThemeContext.js";
 import LoginPrompt from "../components/common/LoginPrompt.jsx";
@@ -11,7 +12,10 @@ import LibraryEmpty from "../components/library/LibraryEmpty.jsx";
 export default function LibraryPage({ library, history, nav, onLoginRequest }) {
   const { user } = useAuth();
   const { libraryView, coverSize } = useTheme();
-  const [tab, setTab] = useState("favoritos");
+  const [tab, setTab] = useState(() => consumeLibraryTab() || "favoritos");
+
+  // Lyria AI puede abrir directamente Favoritos o Historial (sin tocar el sistema de rutas).
+  useEffect(() => { const apply = () => { const t = consumeLibraryTab(); if (t) setTab(t); }; apply(); return subscribeLibraryTab(apply); }, []);
 
   const openManga = useCallback((id) => nav("manga", id), [nav]);
   const explore = useCallback(() => nav("search"), [nav]);
