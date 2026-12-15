@@ -31,7 +31,7 @@ export function useChat(ai) {
     A.hold("chat", "thinking");
     let got = "";
     try {
-      const body = { text, conversationId: convRef.current || undefined, clientContext: A.clientContext, retry, images: images.map((i) => ({ mime: i.mime, data: i.data })) };
+      const body = { text, conversationId: convRef.current || undefined, clientContext: A.clientContext, retry, thinking: A.aiState?.settings?.thinking, images: images.map((i) => ({ mime: i.mime, data: i.data })) };
       for await (const { event, data } of streamChat(body, ctrl.signal)) {
         switch (event) {
           case "meta": setConversationId(data.conversationId); convRef.current = data.conversationId; break;
@@ -73,8 +73,8 @@ export function useChat(ai) {
       if (e.name === "AbortError") patchMsg(assistantKey, (m) => ({ ...m, status: "cancelled" }));
       else {
         patchMsg(assistantKey, (m) => ({ ...m, status: "error", error: { message: e.code === "login_required" ? e.message : e.message || "No se pudo completar la solicitud.", code: e.code, retryable: e.code !== "login_required" } }));
-        A.flash(e.code === "network" ? "worried" : "apologizing");
-        if (e.code === "network" && A.settings.visualNotifications) A.showSpecial("worried", { message: "No pude conectar con el servidor. Revisa tu conexión.", code: "network" });
+        A.flash(e.code === "network" || e.code === "timeout" ? "worried" : "apologizing");
+        if (e.code === "network" && !navigator.onLine && A.settings.visualNotifications) A.showSpecial("worried", { message: "No pude conectar con el servidor. Revisa tu conexión.", code: "network" });
       }
     } finally {
       A.release("chat"); A.release("tool"); setBusy(false); abortRef.current = null;

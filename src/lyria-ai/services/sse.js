@@ -1,5 +1,7 @@
 // Lector de Server-Sent Events sobre fetch (POST). Devuelve objetos {event, data}.
-export async function* readSSE(body) {
+// Los comentarios SSE (": ping", los latidos del servidor) no traen `data:` y se ignoran, pero `onChunk` se invoca con cada
+// fragmento recibido para que quien llama pueda vigilar la inactividad.
+export async function* readSSE(body, onChunk) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
@@ -7,6 +9,7 @@ export async function* readSSE(body) {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
+      onChunk?.();
       buf += decoder.decode(value, { stream: true });
       let idx;
       while ((idx = buf.search(/\r?\n\r?\n/)) !== -1) {

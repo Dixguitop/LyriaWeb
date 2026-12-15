@@ -4,8 +4,10 @@ import LyriaPortrait from "./LyriaPortrait.jsx";
 import WorkCard from "./WorkCard.jsx";
 import ConfirmCard from "./ConfirmCard.jsx";
 import VoicePanel from "./VoicePanel.jsx";
+import ThinkingPicker, { thinkingMeta } from "./ThinkingPicker.jsx";
 import { useLyriaAI } from "../hooks/LyriaAIContext.js";
 import { useChat } from "../hooks/useChat.js";
+import { warmUp } from "../services/aiApi.js";
 import { validateImageFile, prepareImage, MAX_IMAGES } from "../services/attachments.js";
 
 const STATUS_LABEL = { idle: "Lista", greeting: "Saludando", thinking: "Pensando…", listening: "Escuchando…", working: "Trabajando…", celebrating: "¡Celebrando!", success: "Hecho", confused: "Confundida", apologizing: "Disculpándose", sleeping: "Descansando", worried: "Preocupada", reading: "Leyendo", explaining: "Explicando" };
@@ -17,6 +19,18 @@ const TUTORIAL = `Puedo ayudarte con esto:
 • Hablar contigo por voz si lo activas.
 
 Todo lo que cambie tu cuenta (favoritos, estados de lectura) te lo pregunto antes. Puedes elegir qué puedo hacer en Ajustes → Lyria AI → Capacidades, y ver lo que hice en «Historial de acciones».`;
+
+// Segundos transcurridos mientras Lyria trabaja (0 si está libre): da feedback real en las respuestas largas.
+function useElapsed(active) {
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    if (!active) { setSec(0); return undefined; }
+    const t0 = Date.now(); setSec(0);
+    const id = setInterval(() => setSec(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+  return sec;
+}
 
 export default function LyriaChat({ onBusyChange }) {
   const ai = useLyriaAI();
@@ -32,8 +46,11 @@ export default function LyriaChat({ onBusyChange }) {
   const scroller = useRef(null); const fileRef = useRef(null); const taRef = useRef(null);
   const caps = ai.capabilities || {};
   const { open } = { open: ai.chatOpen };
+  const elapsed = useElapsed(chat.busy);
+  const thinking = ai.aiState?.settings?.thinking || "fast";
 
   useEffect(() => { onBusyChange?.(chat.busy); }, [chat.busy, onBusyChange]);
+  useEffect(() => { if (open && ai.user) warmUp(); }, [open, ai.user]);   // despierta el servidor gratuito antes del primer mensaje
   useEffect(() => { if (open && !greeted && !chat.messages.length) { ai.flash("greeting"); setGreeted(true); } if (!open) setShowList(false); }, [open]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; }, [chat.messages, open]);
   useEffect(() => { if (showList) chat.refreshConversations(); }, [showList]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -59,7 +76,7 @@ export default function LyriaChat({ onBusyChange }) {
 
   if (!ai.enabled || !ai.settings.fabVisible && !open) return null;
   const canText = caps.text !== false;
-  const stateLabel = voiceOn ? "En conversación por voz" : STATUS_LABEL[ai.visual] || "Lista";
+  const stateLabel = voiceOn ? "En conversación por voz" : (STATUS_LABEL[ai.visual] || "Lista") + (chat.busy && elapsed >= 4 ? ` ${elapsed} s` : "");
   const lastAssistant = [...chat.messages].reverse().find((m) => m.role === "assistant");
 
   return (
@@ -93,7 +110,7 @@ export default function LyriaChat({ onBusyChange }) {
                 {Object.keys(ai.unavailable || {}).length > 0 && ai.aiState && <p className="ly-note">Con {ai.aiState.active.provider === "openai" ? "OpenAI" : "este proveedor"} algunas funciones no están disponibles: {[...new Set(Object.values(ai.unavailable))].join("; ")}.</p>}
               </div>
             ) : null}
-            {chat.messages.map((m, i) => <Bubble key={m.key} m={m} last={m === lastAssistant} chat={chat} ai={ai} />)}
+            {chat.messages.map((m, i) => <Bubble key={m.key} m={m} last={m === lastAssistant} chat={chat} ai={ai} elapsed={elapsed} />)}
           </div>
 
           {voiceOn && (
@@ -114,6 +131,12 @@ export default function LyriaChat({ onBusyChange }) {
             {uploading && <p className="ly-note">Procesando imagen…</p>}
             {attachError && <p className="ly-error" role="alert">{attachError}</p>}
             {images.length > 0 && <p className="ly-note">Las imágenes se envían a {ai.aiState?.providers?.find((p) => p.id === ai.aiState.active.provider)?.label || "tu proveedor de IA"} para analizarlas; Lyria no las guarda.</p>}
+            {ai.user && canText && (
+              <div className="ly-composer__tools">
+                <ThinkingPicker value={thinking} disabled={chat.busy} onChange={(v) => ai.updateSettings({ thinking: v }).catch(() => {})} />
+                {chat.busy && elapsed >= 4 && <span className="ly-note">{thinkingMeta(thinking).label} · {elapsed} s</span>}
+              </div>
+            )}
             <div className="ly-composer__row">
               {caps.attach && <>
                 <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
@@ -135,7 +158,7 @@ export default function LyriaChat({ onBusyChange }) {
   );
 }
 
-function Bubble({ m, last, chat, ai }) {
+function Bubble({ m, last, chat, ai, elapsed = 0 }) {
   if (m.role === "event") return <div className="ly-event">{m.text}</div>;
   const mine = m.role === "user";
   const typing = m.status === "streaming" && !m.text;
@@ -143,7 +166,7 @@ function Bubble({ m, last, chat, ai }) {
     <div className={`ly-msg ly-msg--${mine ? "me" : "bot"}`}>
       <div className="ly-bubble">
         {m.previews?.length > 0 && <div className="ly-thumbs ly-thumbs--sent">{m.previews.map((p, i) => <img key={i} src={p} alt="Imagen adjunta" />)}</div>}
-        {typing ? <span className="ly-typing" aria-label="Lyria está escribiendo"><i /><i /><i /></span> : m.text && <span className="ly-text">{m.text}</span>}
+        {typing ? <><span className="ly-typing" aria-label="Lyria está escribiendo"><i /><i /><i /></span>{last && elapsed >= 15 && <span className="ly-wait">Está tardando más de lo normal… {elapsed >= 40 ? "el servidor puede estar despertando." : "sigue trabajando."}</span>}</> : m.text && <span className="ly-text">{m.text}</span>}
         {m.via === "voice" && <span className="ly-via">voz</span>}
         {m.status === "cancelled" && <em className="ly-note"> (generación cancelada)</em>}
       </div>

@@ -38,15 +38,50 @@ export const aiApi = {
   resetFamiliarity: () => request("/familiarity/reset", { method: "POST" }),
 };
 
+// Plazos del chat. El primer byte puede tardar bastante si el servidor gratuito de Render estaba dormido (~1 min);
+// una vez conectado, el servidor envía un latido cada pocos segundos, así que 45 s sin NADA significa conexión muerta.
+const FIRST_BYTE_MS = 90_000;
+const IDLE_MS = 45_000;
+const failure = (message, code, extra = {}) => Object.assign(new Error(message), { code, ...extra });
+
+// Despierta el servidor (Render se duerme tras ~15 min sin tráfico). No espera ni falla: es solo un empujón.
+export const warmUp = () => { try { fetch(`${API_URL}/health`, { cache: "no-store" }).catch(() => {}); } catch { /* sin red */ } };
+
 // Chat con respuestas progresivas (SSE sobre POST). Cancelable con AbortController.
+// Errores con `code`: login_required · network (sin conexión / se cortó) · timeout (el servidor no responde).
 export async function* streamChat(body, signal) {
   const headers = { "Content-Type": "application/json", ...(await authHeaders()) };
-  if (!headers.Authorization) { const e = new Error("Inicia sesión para usar Lyria AI."); e.code = "login_required"; throw e; }
-  let res;
-  try { res = await fetch(`${API_URL}/ai/chat`, { method: "POST", headers, body: JSON.stringify(body), signal }); }
-  catch (err) { if (signal?.aborted) throw err; const e = new Error("No se pudo conectar con el servidor."); e.code = "network"; throw e; }
-  if (!res.ok || !res.body) { const d = await res.json().catch(() => ({})); const e = new Error(d.error || `Error ${res.status}`); e.status = res.status; e.code = d.code; throw e; }
-  for await (const ev of readSSE(res.body)) yield ev;
+  if (!headers.Authorization) throw failure("Inicia sesión para usar Lyria AI.", "login_required");
+  const ctl = new AbortController();
+  const onAbort = () => ctl.abort();
+  if (signal?.aborted) ctl.abort(); else signal?.addEventListener("abort", onAbort, { once: true });
+  let timer = null; let timedOut = false;
+  const arm = (ms) => { clearTimeout(timer); timer = setTimeout(() => { timedOut = true; ctl.abort(); }, ms); };
+  const classify = (err) => {
+    if (timedOut) return failure("El servidor no responde. Puede estar despertando: reintenta en unos segundos.", "timeout");
+    if (signal?.aborted) return err;                                 // cancelación del usuario: se propaga tal cual (AbortError)
+    return failure("Se interrumpió la conexión.", "network");
+  };
+  try {
+    arm(FIRST_BYTE_MS);
+    let res;
+    try { res = await fetch(`${API_URL}/ai/chat`, { method: "POST", headers, body: JSON.stringify(body), signal: ctl.signal }); }
+    catch (err) { throw classify(err); }
+    if (!res.ok || !res.body) {
+      const d = await res.json().catch(() => ({}));
+      throw failure(d.error || `Error ${res.status}`, d.code, { status: res.status });
+    }
+    arm(IDLE_MS);
+    let finished = false;
+    try {
+      for await (const ev of readSSE(res.body, () => arm(IDLE_MS))) {
+        if (ev.event === "done" || ev.event === "error") finished = true;
+        yield ev;
+      }
+    } catch (err) { throw classify(err); }
+    // El stream terminó sin «done» ni «error»: el servidor se reinició o la red cortó la conexión. Antes se mostraba una respuesta vacía.
+    if (!finished && !signal?.aborted) throw failure("Se interrumpió la conexión.", "network");
+  } finally { clearTimeout(timer); signal?.removeEventListener("abort", onAbort); }
 }
 
 export const liveWsUrl = () => API_URL.replace(/^http/, "ws").replace(/\/?$/, "") + "/ai/live";

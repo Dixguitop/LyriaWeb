@@ -8,6 +8,7 @@ import { RESET_FAB_EVENT } from "../components/LyriaFab.jsx";
 import { ttsSupported, speak } from "../services/voiceClient.js";
 import ProviderSwitchDialog from "./ProviderSwitchDialog.jsx";
 import { Banner, Note, Section, SwitchRow, useBusy, LoginGate, Spinner } from "./shared.jsx";
+import { THINKING_LEVELS, thinkingMeta } from "../components/ThinkingPicker.jsx";
 
 const Btn = ({ variant, small, className = "", ...p }) => <button className={`ly-btn ${variant === "ghost" ? "ly-btn--ghost" : ""} ${small ? "ly-btn--small" : ""} ${className}`} {...p} />;
 
@@ -24,6 +25,15 @@ export function LyriaAssistantScreen({ onBack, onClose }) {
       <PreferenceRow label="Tamaño del personaje">
         {[["sm", "Pequeño"], ["md", "Normal"], ["lg", "Grande"]].map(([k, l]) => <Btn key={k} small variant={s.characterSize === k ? undefined : "ghost"} onClick={() => set({ characterSize: k })}>{l}</Btn>)}
       </PreferenceRow>
+      {ai.user && (
+        <div className="px-4 py-3 rounded-xl mb-2" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
+          <span className="text-sm font-medium">Nivel de pensamiento</span>
+          <div className="flex gap-1.5 flex-wrap mt-2">
+            {THINKING_LEVELS.map(({ id, label, Icon }) => <Btn key={id} small variant={(ai.aiState?.settings?.thinking || "fast") === id ? undefined : "ghost"} onClick={() => set({ thinking: id })}><Icon size={13} />{label}</Btn>)}
+          </div>
+          <p className="text-[11px] mt-2" style={{ color: "var(--muted)" }}>{thinkingMeta(ai.aiState?.settings?.thinking).desc} También puedes cambiarlo desde el propio chat.</p>
+        </div>
+      )}
       <PreferenceRow label="Posición del botón"><Btn small variant="ghost" onClick={() => window.dispatchEvent(new Event(RESET_FAB_EVENT))}>Restablecer</Btn></PreferenceRow>
       {busy && <Spinner />}{msg && <Banner kind={msg.kind}>{msg.text}</Banner>}
       {!ai.user && <Note>Sin sesión, estos ajustes se guardan solo en este dispositivo.</Note>}

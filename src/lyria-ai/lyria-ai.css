@@ -101,3 +101,17 @@
 @media (max-height: 520px) and (orientation: landscape) { .ly-special { flex-direction: row; } .ly-special__panel { flex: 0 0 38%; max-height: 90%; } }
 
 @media (prefers-reduced-motion: reduce) { .ly-fab--float, .ly-fab__glow, .ly-fab--float .ly-fab__petal, .ly-special__petals i, .ly-portrait--anim, .ly-chat--open { animation: none !important; } }
+
+/* ── Selector de nivel de pensamiento ── */
+.ly-composer__tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; min-height: 24px; }
+.ly-think { position: relative; }
+.ly-think__btn { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 999px; color: #fecdd3; background: rgba(225,29,72,.14); border: 1px solid rgba(225,29,72,.45); transition: background .15s, transform .12s; }
+.ly-think__btn:hover:not(:disabled) { background: rgba(225,29,72,.26); } .ly-think__btn:active:not(:disabled) { transform: scale(.96); } .ly-think__btn:disabled { opacity: .45; }
+.ly-think__btn--deep { box-shadow: 0 0 10px var(--ly-glow); }
+.ly-think__chev { transform: rotate(180deg); }
+.ly-think__menu { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 5; width: min(300px, 82vw); padding: 6px; border-radius: 14px; list-style: none; background: #14030a; border: 1px solid rgba(225,29,72,.55); box-shadow: 0 12px 30px rgba(0,0,0,.65), 0 0 18px rgba(225,29,72,.18); animation: ly-pop .16s ease both; }
+.ly-think__opt { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border-radius: 10px; color: #f5e9ec; }
+.ly-think__opt:hover { background: rgba(225,29,72,.16); } .ly-think__opt.is-on { background: rgba(225,29,72,.24); color: #fff; }
+.ly-think__opt svg { flex: none; color: #fb7185; }
+.ly-think__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; } .ly-think__txt b { font-size: 13px; } .ly-think__txt small { font-size: 11px; color: #fda4af; opacity: .9; }
+.ly-wait { display: block; margin-top: 6px; font-size: 11px; color: #fda4af; opacity: .9; }
